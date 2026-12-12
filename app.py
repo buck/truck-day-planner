@@ -51,6 +51,11 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(HERE / "static"), **kw)
 
+    def end_headers(self):
+        # Always serve the latest page and script; a stale cached app.js hides new tabs.
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
     def log_message(self, fmt, *args):
         if "/api/" in (args[0] if args else ""):
             sys.stderr.write("%s\n" % (fmt % args))

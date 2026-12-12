@@ -57,7 +57,7 @@ The dispatcher sees:
    - **Live reading needs Claude credentials:** run `ant auth login` (Anthropic's CLI) or set `ANTHROPIC_API_KEY` in the terminal before step 3. Never put a key in a file. Then click "Read with Claude".
    - **Without credentials,** "Use the saved example reading" shows what the reading looks like, so you can still check rows and re-plan.
 
-A 3-minute demo script is in [DETAILS.md](DETAILS.md).
+A 3-minute live demo script is in [DETAILS.md](DETAILS.md), and the 90-second video script is in [VIDEO-SCRIPT.md](VIDEO-SCRIPT.md).
 
 ## What's real and what's faked
 

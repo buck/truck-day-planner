@@ -89,6 +89,7 @@
     </section>
     <nav class="tabs">
       <button data-tab="timeline" class="on">Timeline</button>
+      <button data-tab="counts">Pallet counts <span id="n-counts" class="count"></span></button>
       <button data-tab="offers">Near-date offers <span id="n-offers" class="count"></span></button>
       <button data-tab="dock">Dock and pull list</button>
       <button data-tab="sheets">Driver sheets</button>
@@ -97,6 +98,24 @@
       <button data-tab="how">How it works</button>
     </nav>
     <section class="tab" id="tab-timeline"></section>
+    <section class="tab" id="tab-counts" hidden>
+      <div class="counts-intro">
+        <div><b>Afternoon pallet count → photo → plan.</b> Someone counts the pallets staged for each stop and writes them down.
+          Photograph the sheets; Claude reads them into the table below. <b>Check every row</b>, fix anything wrong, then use the counts.
+          <a href="count-sheet.html" target="_blank">Blank count sheet to print</a></div>
+      </div>
+      <div class="drop" id="drop">
+        <input type="file" id="files" accept="image/*" multiple hidden>
+        <div><b>Drop photos here</b> or <button id="pick">choose photos</button> or <button id="use-samples">use the two sample photos</button></div>
+        <div id="thumbs" class="thumbs"></div>
+      </div>
+      <div class="rowbtns" style="margin:10px 0">
+        <button id="read" class="primary" disabled>Read with Claude</button>
+        <button id="saved">Use the saved example reading</button>
+        <span id="read-status" class="why"></span>
+      </div>
+      <div id="reading"></div>
+    </section>
     <section class="tab" id="tab-offers" hidden></section>
     <section class="tab" id="tab-dock" hidden></section>
     <section class="tab" id="tab-sheets" hidden></section>

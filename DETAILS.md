@@ -54,6 +54,9 @@ All from exports that exist today (the Impact Lab sample files). Nothing is writ
 
 ## Demo script (3 minutes)
 
+0. **Start with the paper.** Open the Pallet counts tab, then click "use the two sample photos" and "Read with Claude". The reading takes up to a minute; while it runs, show the photos: a printed form and a notepad page. If the network or credentials fail, use "Use the saved example reading" instead.
+   - **Point out:** Claude marks P-038 (a crossed-out freezer count) and P-088 (a 3 that could be an 8) for checking, and flags the counts that differ from the orders.
+   - **Then:** tick the two rows after looking at the photo, and click "Use these counts and re-plan". The Checks tab lists every stop whose count differs from its order, and the driver sheets show "Counted … (ordered …)".
 1. **Open the app.** Read the KPI table. With the same five trucks, the plan reaches every store and places about 13,000 lb of near-date food. It also merges the two P-050 orders that were on two different trucks.
 2. **Click "T3 breaks down".** P-050 drops out: it shows on the map as a dashed pin, and "Not planned" explains why. Then either:
    - click "P-050 asks for 1 pm": it fits again, but now the mobile market drop doesn't, or
@@ -85,6 +88,16 @@ Two things don't re-run on every change:
 - The "same drivers, best order" comparison is worked out again only when today's stops change. Moving a slider doesn't trigger it.
 
 The first plan after starting takes a few seconds longer while it computes that comparison.
+
+## Claude credentials for the photo step
+
+The photo step calls the Claude API from the dispatcher's PC. Before starting the planner, either:
+- sign in once with Anthropic's CLI, `ant auth login` (a Claude Console account, which is separate from claude.ai), or
+- set `ANTHROPIC_API_KEY` in the environment.
+
+Never put a key in a file in this repo. Without credentials everything else works, and the Pallet counts tab says Claude isn't signed in.
+
+Reading two photos costs a few cents. Each read sends only those photos: partner IDs and pallet counts.
 
 ## Running it at the food bank
 

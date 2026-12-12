@@ -1,0 +1,20 @@
+{
+  "note": "Saved example reading of count-sheet-1.jpg and count-sheet-2.jpg, written by hand to match what is on the sheets. Used when Claude can't be reached.",
+  "sheets": [
+    {"image": 1, "kind": "printed count form", "delivery_date": "Fri 12/11", "counted_by": "R.M."},
+    {"image": 2, "kind": "handwritten note", "delivery_date": "Fri 12/11", "counted_by": "M."}
+  ],
+  "rows": [
+    {"image": 1, "partner_id": "P-014", "order_no": "SO900430", "dry": 1, "cooler": 0, "freezer": 1, "confidence": "high", "reading_note": ""},
+    {"image": 1, "partner_id": "P-015", "order_no": "SO900623", "dry": 2, "cooler": 3, "freezer": 0, "confidence": "high", "reading_note": "Note says +1 dry produce."},
+    {"image": 1, "partner_id": "P-025", "order_no": "SO900369", "dry": 3, "cooler": 4, "freezer": 0, "confidence": "high", "reading_note": ""},
+    {"image": 1, "partner_id": "P-033", "order_no": "SO900583", "dry": 0, "cooler": 2, "freezer": 1, "confidence": "high", "reading_note": "Note says call ahead."},
+    {"image": 1, "partner_id": "P-038", "order_no": "SO900397", "dry": 2, "cooler": 2, "freezer": 1, "confidence": "medium", "reading_note": "Freezer: 2 crossed out, 1 written beside it. Note says 1 frz short."},
+    {"image": 1, "partner_id": "P-050", "order_no": "SO900341 / 641", "dry": 2, "cooler": 4, "freezer": 2, "confidence": "high", "reading_note": "Two orders, one trip."},
+    {"image": 2, "partner_id": "P-071", "order_no": "", "dry": 2, "cooler": 1, "freezer": 0, "confidence": "high", "reading_note": ""},
+    {"image": 2, "partner_id": "P-085", "order_no": "", "dry": 1, "cooler": 0, "freezer": 0, "confidence": "high", "reading_note": "Bread."},
+    {"image": 2, "partner_id": "P-086", "order_no": "", "dry": 1, "cooler": 2, "freezer": 0, "confidence": "high", "reading_note": ""},
+    {"image": 2, "partner_id": "P-088", "order_no": "", "dry": 3, "cooler": 1, "freezer": 0, "confidence": "low", "reading_note": "Dry count could be 3 or 8; the digit is written over."},
+    {"image": 2, "partner_id": "P-092", "order_no": "", "dry": 6, "cooler": 3, "freezer": 0, "confidence": "high", "reading_note": "Mobile market, drop by 4 pm in Magnolia."}
+  ]
+}

@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11,<3.14"
-# dependencies = ["ortools>=9.10,<10"]
+# dependencies = ["ortools>=9.10,<10", "anthropic"]
 # ///
 """Truck Day Planner: a local web app for the dispatcher.
 
@@ -21,7 +21,28 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import planner  # noqa: E402
+import reader  # noqa: E402
 
+
+
+def load_dotenv():
+    """Read KEY=VALUE lines from a .env file here or in the parent folder.
+
+    Lets the dispatcher keep ANTHROPIC_API_KEY in a local .env file (git
+    ignores it) instead of typing it each time. A variable already set in the
+    environment wins. Values are never printed."""
+    for path in (HERE / ".env", HERE.parent / ".env"):
+        if not path.is_file():
+            continue
+        for line in path.read_text().splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.removeprefix("export ").split("=", 1)
+            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+load_dotenv()
 LOCK = threading.Lock()
 PORT = int(os.environ.get("PORT", 8765))
 
@@ -45,17 +66,45 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/defaults":
             return self._json(planner.DEFAULT_SETTINGS)
+        if self.path == "/api/ordered":
+            return self._json(planner.ordered_pallets())
+        if self.path == "/api/sample-reading":
+            return self._json(reader.sample_reading())
         return super().do_GET()
 
     def do_POST(self):
+        n = int(self.headers.get("Content-Length", 0))
+        body = json.loads(self.rfile.read(n) or b"{}")
+        if self.path == "/api/read-sheets":
+            return self._read_sheets(body)
         if self.path != "/api/solve":
             return self._json({"error": "not found"}, 404)
-        n = int(self.headers.get("Content-Length", 0))
-        settings = json.loads(self.rfile.read(n) or b"{}")
+        settings = body
         try:
             with LOCK:
                 return self._json(planner.solve(settings))
         except Exception as e:  # show the problem in the page, keep serving
+            import traceback
+            traceback.print_exc()
+            return self._json({"error": f"{type(e).__name__}: {e}"}, 500)
+
+    def _read_sheets(self, body):
+        import anthropic
+        images = body.get("images") or []
+        if not images:
+            return self._json({"error": "No photos were sent."}, 400)
+        try:
+            return self._json(reader.read_sheets(images, list(planner.ordered_pallets())))
+        except anthropic.AuthenticationError:
+            return self._json({"error": "Claude isn't signed in on this computer.", "need_auth": True}, 401)
+        except anthropic.APIConnectionError:
+            return self._json({"error": "Couldn't reach Claude. Check the internet connection."}, 502)
+        except anthropic.APIStatusError as e:
+            return self._json({"error": f"Claude returned an error ({e.status_code}): {e.message}"}, 502)
+        except Exception as e:
+            msg = str(e)
+            if "api_key" in msg or "auth" in msg.lower():
+                return self._json({"error": "Claude isn't signed in on this computer.", "need_auth": True}, 401)
             import traceback
             traceback.print_exc()
             return self._json({"error": f"{type(e).__name__}: {e}"}, 500)

@@ -64,7 +64,7 @@ const WHATIF_LABEL = {
   closed: "S-04 closed", ready: "P-086 ready at 11",
 };
 function whatIf(w) {
-  if (w === "reset") { S = clone(defaults); whatifs.clear(); approved.clear(); renderSettings(); return plan(); }
+  if (w === "reset") { S = clone(defaults); whatifs.clear(); approved.clear(); renderSettings(); renderCountsChip(); return plan(); }
   whatifs.add(w);
   const truck = (id) => S.fleet.find((t) => t.id === id);
   if (w === "breakdown") truck("T3").on = false;
@@ -386,11 +386,135 @@ function downloadCSV() {
   a.click();
 }
 
+
+// ---------- pallet counts from photos ----------
+let photos = [];          // [{name, url, media_type, data}]
+let reading = null;       // {rows, sheets, source, ...}
+let ordered = {};         // partner id -> {stop, dry, cooler, freezer}
+const checkedRows = new Set();
+
+async function shrink(blob, name) {
+  // Phone photos are large; 1600 px on the long edge is plenty to read handwriting.
+  const img = await createImageBitmap(blob);
+  const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = Object.assign(document.createElement("canvas"), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  const url = c.toDataURL("image/jpeg", 0.85);
+  return { name, url, media_type: "image/jpeg", data: url.split(",")[1] };
+}
+
+async function addFiles(files) {
+  for (const f of files) if (f.type.startsWith("image/")) photos.push(await shrink(f, f.name));
+  renderThumbs();
+}
+
+function renderThumbs() {
+  $("#thumbs").innerHTML = photos.map((p, i) => `<figure><img src="${p.url}" data-i="${i}" alt="photo ${i + 1}">
+    <button class="x" data-rm="${i}" title="Remove">×</button><figcaption>Photo ${i + 1} · ${esc(p.name)}</figcaption></figure>`).join("");
+  $("#read").disabled = !photos.length;
+  $("#thumbs").querySelectorAll("img").forEach((im) => im.addEventListener("click", () => window.open(photos[im.dataset.i].url)));
+  $("#thumbs").querySelectorAll("[data-rm]").forEach((b) => b.addEventListener("click", () => { photos.splice(b.dataset.rm, 1); renderThumbs(); }));
+}
+
+function wireCounts() {
+  const drop = $("#drop");
+  $("#pick").addEventListener("click", () => $("#files").click());
+  $("#files").addEventListener("change", (e) => addFiles(e.target.files));
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); addFiles(e.dataTransfer.files); });
+  $("#use-samples").addEventListener("click", async () => {
+    photos = [];
+    for (const n of ["count-sheet-1.jpg", "count-sheet-2.jpg"]) photos.push(await shrink(await (await fetch("samples/" + n)).blob(), n));
+    renderThumbs();
+  });
+  $("#read").addEventListener("click", readWithClaude);
+  $("#saved").addEventListener("click", async () => {
+    showReading(await (await fetch("/api/sample-reading")).json());
+    if (!photos.length) $("#use-samples").click();
+  });
+}
+
+async function readWithClaude() {
+  const st = $("#read-status"), btn = $("#read");
+  btn.disabled = true;
+  const t0 = Date.now();
+  const tick = setInterval(() => { st.textContent = `Claude is reading ${photos.length} photo${photos.length > 1 ? "s" : ""}… ${Math.round((Date.now() - t0) / 1000)} s`; }, 500);
+  try {
+    const res = await fetch("/api/read-sheets", { method: "POST",
+      body: JSON.stringify({ images: photos.map(({ media_type, data }) => ({ media_type, data })) }) });
+    const r = await res.json();
+    if (r.error) throw Object.assign(new Error(r.error), { needAuth: r.need_auth });
+    showReading(r);
+    st.textContent = "";
+  } catch (e) {
+    st.innerHTML = `<span style="color:var(--bad)">${esc(e.message)}</span>` + (e.needAuth
+      ? ` Run <code>ant auth login</code> or set <code>ANTHROPIC_API_KEY</code> before starting the planner, or use the saved example reading.` : "");
+  } finally { clearInterval(tick); btn.disabled = !photos.length; }
+}
+
+function showReading(r) {
+  reading = r; checkedRows.clear();
+  reading.rows.forEach((row, i) => { if (row.confidence === "high" && ordered[row.partner_id]) checkedRows.add(i); });
+  renderReading();
+}
+
+function renderReading() {
+  if (!reading) { $("#reading").innerHTML = ""; return; }
+  const src = reading.source === "live"
+    ? `Read live by ${esc(reading.model)} in ${reading.seconds} s.`
+    : "Saved example reading (not live): what Claude should return for the two sample photos.";
+  const ids = reading.rows.map((r) => r.partner_id);
+  const missing = Object.keys(ordered).filter((p) => !ids.includes(p));
+  let h = `<p class="why">${src} Rows Claude was sure of and that match a delivery are ticked; tick the rest after checking them against the photo.</p>
+    <table class="ctable"><thead><tr><th>OK</th><th>Photo</th><th>Partner</th><th>Order</th><th class="num">Dry</th><th class="num">Cooler</th><th class="num">Freezer</th>
+    <th>Ordered</th><th>Claude's confidence</th><th>Reading note</th></tr></thead><tbody>`;
+  reading.rows.forEach((row, i) => {
+    const o = ordered[row.partner_id];
+    const differs = o && (o.dry !== row.dry || o.cooler !== row.cooler || o.freezer !== row.freezer);
+    const cls = !o ? "bad" : checkedRows.has(i) ? "checked" : row.confidence !== "high" ? "low" : "";
+    h += `<tr class="${cls}"><td><input type="checkbox" data-ok="${i}" ${checkedRows.has(i) ? "checked" : ""}></td>
+      <td>${row.image}</td><td><input class="pid" data-i="${i}" data-k="partner_id" value="${esc(row.partner_id)}"></td><td class="why">${esc(row.order_no)}</td>
+      ${["dry", "cooler", "freezer"].map((k) => `<td class="num"><input class="n" type="number" min="0" max="30" data-i="${i}" data-k="${k}" value="${row[k]}"></td>`).join("")}
+      <td>${o ? `${o.dry} / ${o.cooler} / ${o.freezer}${differs ? ' <span class="diff">differs</span>' : ""}` : '<span class="diff">no delivery today</span>'}</td>
+      <td><span class="badge b-${row.confidence}">${row.confidence}</span></td><td class="why">${esc(row.reading_note)}</td></tr>`;
+  });
+  h += `</tbody></table>`;
+  if (missing.length) h += `<p class="why">No count on the sheets for: ${missing.join(", ")}. Those stops stay planned from the order.</p>`;
+  const unchecked = reading.rows.length - checkedRows.size;
+  h += `<div class="rowbtns" style="margin-top:10px"><button id="use-counts" class="primary" ${unchecked ? "disabled" : ""}>Use these counts and re-plan</button>
+    ${unchecked ? `<span class="why">${unchecked} row${unchecked > 1 ? "s" : ""} still to check.</span>` : ""}
+    ${Object.keys(S.pallet_counts || {}).length ? '<button id="clear-counts">Stop using counts</button>' : ""}</div>`;
+  $("#reading").innerHTML = h;
+  const box = $("#reading");
+  box.querySelectorAll("[data-ok]").forEach((c) => c.addEventListener("change", () => {
+    c.checked ? checkedRows.add(+c.dataset.ok) : checkedRows.delete(+c.dataset.ok); renderReading(); }));
+  box.querySelectorAll("input[data-k]").forEach((inp) => inp.addEventListener("change", () => {
+    const row = reading.rows[inp.dataset.i];
+    row[inp.dataset.k] = inp.dataset.k === "partner_id" ? inp.value.trim().toUpperCase() : Math.max(0, Number(inp.value) || 0);
+    checkedRows.add(+inp.dataset.i); renderReading(); }));
+  $("#use-counts")?.addEventListener("click", () => {
+    S.pallet_counts = {};
+    for (const row of reading.rows) if (ordered[row.partner_id]) S.pallet_counts[row.partner_id] = [row.dry, row.cooler, row.freezer];
+    renderCountsChip(); plan();
+  });
+  $("#clear-counts")?.addEventListener("click", () => { S.pallet_counts = {}; renderCountsChip(); renderReading(); plan(); });
+}
+
+function renderCountsChip() {
+  const n = Object.keys(S.pallet_counts || {}).length;
+  $("#n-counts").textContent = n ? `${n} counted` : "";
+  $(".sub").innerHTML = `Friday, Dec 11 · deliveries, store pickups and near-date food in one plan · sample data only` +
+    (n ? ` · <span class="counts-chip">using afternoon pallet counts for ${n} stops</span>` : "");
+}
+
 // ---------- start ----------
 (async () => {
   defaults = await (await fetch("/api/defaults")).json();
   S = clone(defaults);
-  renderSettings(); wireSettings();
+  renderSettings(); wireSettings(); wireCounts();
+  ordered = await (await fetch("/api/ordered")).json();
   const m = location.hash.match(/tab=(\w+)/); if (m) showTab(m[1]);
+  if (location.hash.includes("saved")) $("#saved").click();   // e.g. #tab=counts&saved, for a quick demo
   plan();
 })();

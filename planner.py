@@ -123,6 +123,7 @@ DEFAULT_SETTINGS = {
     "window_overrides": {},       # stop id -> ["HH:MM","HH:MM"]
     "extra_lbs": {},              # store id -> extra lb of bakery today
     "closed_stops": [],           # stop ids not available today
+    "pallet_counts": {},          # partner id -> [dry, cooler, freezer] from the afternoon count
 }
 
 ASSUMPTIONS = [
@@ -236,6 +237,27 @@ def build_stops(settings, partners, calendar, sheet, stores):
         if r["handwritten_note"]:
             d["notes"].append(r["handwritten_note"])
 
+    counts = settings.get("pallet_counts") or {}
+    used_counts = set()
+
+    def apply_count(d):
+        """Replace ordered pallets with the afternoon physical count, if there is one."""
+        c = counts.get(d["partner"])
+        if not c:
+            return
+        used_counts.add(d["partner"])
+        new = [float(c[0]), float(c[1]), float(c[2])]
+        old = [d["dry"], d["ref"], d["frz"]]
+        d["dry"], d["ref"], d["frz"] = new
+        d["counted"] = True
+        if new != old:
+            fmt = lambda v: f"{v[0]:g} dry / {v[1]:g} cooler / {v[2]:g} freezer"
+            d["notes"].append(f"Counted {fmt(new)} (ordered {fmt(old)})")
+            flags.append({"level": "info", "text": f"{d['id']}: pallet count {fmt(new)} differs from the order ({fmt(old)}). The plan uses the count."})
+
+    for d in by_partner.values():
+        apply_count(d)
+
     for d in by_partner.values():
         p = partners[d["partner"]]
         if d["ref"] and p["has_cooler"] != "yes":
@@ -244,6 +266,7 @@ def build_stops(settings, partners, calendar, sheet, stores):
             flags.append({"level": "check", "text": f"{d['id']} gets {d['frz']} frozen pallet(s) today, but the partner list says no freezer."})
         if d["dry"] + d["ref"] + d["frz"] == 0:
             d["dry"] = 0.5
+            d["sheet_zero"] = True
             flags.append({"level": "check", "text": f"{d['id']} is on the sheet with 0 pallets. Planned as half a pallet; check the order."})
         if any("not ready" in n.lower() for n in d["notes"]):
             flags.append({"level": "info", "text": f"{d['id']}: last time the agency wasn't ready and the driver came back. Worth a call-ahead."})
@@ -285,6 +308,17 @@ def build_stops(settings, partners, calendar, sheet, stores):
             "notes": ["Closes early today: be there by 15:00"] if "closed early" in note
                      else ["Extra bread today"] if "extra bread" in note else ([note] if note else []),
         })
+
+    for d in by_partner.values():
+        if d["id"].startswith("MM-"):
+            apply_count(d)
+    for pid in counts:
+        if pid not in used_counts:
+            flags.append({"level": "check", "text": f"The pallet count sheet lists {pid}, but there is no delivery for it today. Not planned; check the sheet."})
+    if counts:
+        missing = [d["id"] for d in by_partner.values() if not d.get("counted")]
+        if missing:
+            flags.append({"level": "check", "text": f"No pallet count for {', '.join(missing)}. Planned from the order instead."})
 
     for st in list(by_partner.values()) + store_stops:
         if st["id"] in overrides:
@@ -757,6 +791,15 @@ def baseline_best_order(deliveries, store_stops, st):
     out["miles"] = round(out["miles"])
     out["truck_hours"] = round(out["truck_hours"], 1)
     return out
+
+
+def ordered_pallets():
+    """Pallets per delivery partner as ordered on today's sheet (before any count)."""
+    partners, calendar, sheet, stores, orders, inventory = load_world()
+    st = {**DEFAULT_SETTINGS, "pallet_counts": {}}
+    deliveries, _, _ = build_stops(st, partners, calendar, sheet, stores)
+    return {d["partner"]: {"stop": d["id"], "dry": 0 if d.get("sheet_zero") else d["dry"], "cooler": d["ref"], "freezer": d["frz"]}
+            for d in deliveries}
 
 
 if __name__ == "__main__":

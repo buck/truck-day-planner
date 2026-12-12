@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Truck Day Planner</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo">⛟</div>
+    <div>
+      <h1>Truck Day Planner</h1>
+      <div class="sub">Friday, Dec 11 · deliveries, store pickups and near-date food in one plan · sample data only</div>
+    </div>
+  </div>
+  <div class="actions">
+    <span id="status" class="status"></span>
+    <button id="replan" class="primary">Re-plan</button>
+    <button id="print">Print driver sheets</button>
+    <button id="csv">Download CSV</button>
+  </div>
+</header>
+
+<main>
+  <aside class="side">
+    <section>
+      <h2>Fleet today</h2>
+      <div id="fleet"></div>
+    </section>
+
+    <section>
+      <h2>What if…</h2>
+      <div class="whatifs">
+        <button data-whatif="breakdown">T3 breaks down</button>
+        <button data-whatif="spare">Bring in the spare truck</button>
+        <button data-whatif="p050">P-050 asks for 1 pm</button>
+        <button data-whatif="bread">S-11 calls: +800 lb bread</button>
+        <button data-whatif="closed">S-04 closed today</button>
+        <button data-whatif="ready">P-086 not ready until 11</button>
+        <button data-whatif="reset" class="ghost">Reset to this morning</button>
+      </div>
+      <div id="active-whatifs" class="chips"></div>
+    </section>
+
+    <section>
+      <h2>Priorities</h2>
+      <label class="slider">One truck-hour is worth
+        <b><span id="v-lbs">600</span> lb</b> of food
+        <input type="range" id="lbs_per_truck_hour" min="150" max="2000" step="50">
+      </label>
+      <label class="slider">Cost of sending one more truck
+        <b><span id="v-fixed">45</span> min</b>
+        <input type="range" id="truck_fixed_min" min="0" max="240" step="15">
+      </label>
+      <label class="slider">Offer food with this many days left or fewer
+        <b><span id="v-days">3</span></b>
+        <input type="range" id="near_date_days" min="0" max="5" step="1">
+      </label>
+      <label class="slider">Most food per household at a partner
+        <b><span id="v-hh">30</span> lb</b>
+        <input type="range" id="lbs_per_household" min="10" max="80" step="5">
+      </label>
+    </section>
+
+    <section>
+      <h2>Partner cooler and freezer data</h2>
+      <div class="seg" id="storage_mode">
+        <button data-v="file">Use it as a guess</button>
+        <button data-v="ignore">Don't use it</button>
+      </div>
+      <p class="hint">MCFB doesn't know for sure who has cold space. Either way, every cold offer is flagged for a phone check.</p>
+      <label class="check"><input type="checkbox" id="include_unknown_partners"> Offer to partners whose same-day answer is unknown</label>
+      <label class="check"><input type="checkbox" id="include_mobile_market"> Plan today's mobile market run</label>
+      <label class="slider">Solver time
+        <b><span id="v-time">3</span> s</b>
+        <input type="range" id="time_limit_s" min="1" max="30" step="1">
+      </label>
+    </section>
+  </aside>
+
+  <div class="content">
+    <section id="kpis" class="kpis"></section>
+    <section class="mapwrap">
+      <div id="map"></div>
+      <div id="legend" class="legend"></div>
+    </section>
+    <nav class="tabs">
+      <button data-tab="timeline" class="on">Timeline</button>
+      <button data-tab="offers">Near-date offers <span id="n-offers" class="count"></span></button>
+      <button data-tab="dock">Dock and pull list</button>
+      <button data-tab="sheets">Driver sheets</button>
+      <button data-tab="flags">Checks <span id="n-flags" class="count"></span></button>
+      <button data-tab="notplanned">Not planned <span id="n-np" class="count"></span></button>
+      <button data-tab="how">How it works</button>
+    </nav>
+    <section class="tab" id="tab-timeline"></section>
+    <section class="tab" id="tab-offers" hidden></section>
+    <section class="tab" id="tab-dock" hidden></section>
+    <section class="tab" id="tab-sheets" hidden></section>
+    <section class="tab" id="tab-flags" hidden></section>
+    <section class="tab" id="tab-notplanned" hidden></section>
+    <section class="tab" id="tab-how" hidden></section>
+  </div>
+</main>
+
+<div id="printarea"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

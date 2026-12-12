@@ -3,7 +3,7 @@
 **Team:** Pallets, Not Routes
 **Problem:** Near-date food, extended to plan the whole truck fleet (our own take, after talking it over with a member of the food bank's technical staff on the day)
 **Built at:** Houston Claude Code Impact Lab, December 12, 2026
-**Demo video:** [Watch the 2-minute demo on Google Drive](https://drive.google.com/file/d/1745mN5LdacqhzMU6e8e3n07QJ2sLPQ9A/view?usp=drivesdk)
+**Demo video:** [Watch the 2-minute demo on Google Drive](https://drive.google.com/file/d/172CuRaZORR2QSXc2NOb1B8N_h9lZJZIy/view?usp=drivesdk)
 
 ## In one line
 
@@ -58,7 +58,7 @@ The dispatcher sees:
    - **Live reading needs Claude credentials:** run `ant auth login` (Anthropic's CLI) or set `ANTHROPIC_API_KEY` in the terminal before step 3. Never put a key in a file. Then click "Read with Claude".
    - **Without credentials,** "Use the saved example reading" shows what the reading looks like, so you can still check rows and re-plan.
 
-A 3-minute live demo script is in [DETAILS.md](DETAILS.md), and the 90-second video script is in [VIDEO-SCRIPT.md](VIDEO-SCRIPT.md). The recorded demo video is [on Google Drive](https://drive.google.com/file/d/1745mN5LdacqhzMU6e8e3n07QJ2sLPQ9A/view?usp=drivesdk).
+A 3-minute live demo script is in [DETAILS.md](DETAILS.md), and the 90-second video script is in [VIDEO-SCRIPT.md](VIDEO-SCRIPT.md). The recorded demo video is [on Google Drive](https://drive.google.com/file/d/172CuRaZORR2QSXc2NOb1B8N_h9lZJZIy/view?usp=drivesdk).
 
 ## What's real and what's faked
 

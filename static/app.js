@@ -53,7 +53,7 @@ function wireSettings() {
     renderSettings(); plan();
   });
   document.querySelectorAll("[data-whatif]").forEach((b) => b.addEventListener("click", () => whatIf(b.dataset.whatif)));
-  $("#replan").addEventListener("click", plan);
+  $("#replan").addEventListener("click", () => plan());
   $("#print").addEventListener("click", () => printHTML(sheetsHTML()));
   $("#csv").addEventListener("click", downloadCSV);
   document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
@@ -63,8 +63,12 @@ const WHATIF_LABEL = {
   breakdown: "T3 broke down", spare: "Spare truck in", p050: "P-050 at 1 pm", bread: "S-11 +800 lb bread",
   closed: "S-04 closed", ready: "P-086 ready at 11",
 };
-function whatIf(w) {
-  if (w === "reset") { S = clone(defaults); whatifs.clear(); approved.clear(); renderSettings(); renderCountsChip(); return plan(); }
+async function whatIf(w) {
+  if (w === "reset") {
+    // Fetch fresh: the server's defaults may have changed since this page loaded.
+    try { defaults = await (await fetch("/api/defaults")).json(); } catch { /* keep the copy we have */ }
+    S = clone(defaults); whatifs.clear(); approved.clear(); renderSettings(); renderCountsChip(); return plan("reset to this morning");
+  }
   whatifs.add(w);
   const truck = (id) => S.fleet.find((t) => t.id === id);
   if (w === "breakdown") truck("T3").on = false;
@@ -73,11 +77,19 @@ function whatIf(w) {
   if (w === "bread") S.extra_lbs["S-11"] = 800;
   if (w === "closed") S.closed_stops = [...new Set([...S.closed_stops, "S-04"])];
   if (w === "ready") S.window_overrides["P-086"] = ["11:00", "13:00"];
-  renderSettings(); plan();
+  renderSettings(); plan(WHATIF_LABEL[w]);
 }
 
 // ---------- solving ----------
-async function plan() {
+let firstPlan = true;
+function toast(html) {
+  let t = $("#toast");
+  if (!t) { t = Object.assign(document.createElement("div"), { id: "toast" }); document.body.appendChild(t); }
+  t.innerHTML = html; t.classList.remove("show"); void t.offsetWidth; t.classList.add("show");
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show"), 6000);
+}
+
+async function plan(why) {
   const btn = $("#replan"), st = $("#status");
   btn.disabled = true; st.className = "status busy"; st.textContent = "Optimizing…";
   const t0 = performance.now();
@@ -87,7 +99,15 @@ async function plan() {
     if (R.error) throw new Error(R.error);
     for (const k of [...approved]) if (!R.offers.some((o) => o.key === k)) approved.delete(k);
     renderAll();
-    st.className = "status"; st.textContent = `Planned in ${((performance.now() - t0) / 1000).toFixed(1)} s`;
+    const secs = ((performance.now() - t0) / 1000).toFixed(1);
+    st.className = "status"; st.textContent = `Planned in ${secs} s`;
+    const k = $("#kpis"); k.classList.remove("flash"); void k.offsetWidth; k.classList.add("flash");
+    if (!firstPlan) {
+      const missing = R.dropped.filter((d) => d.kind === "delivery").map((d) => d.id);
+      toast(`<b>Re-planned in ${secs} s</b>${why ? ` · ${esc(why)}` : ""}` +
+        (missing.length ? `<br><span class="bad">Not on any truck: ${esc(missing.join(", "))}. See "Not planned".</span>` : ""));
+    }
+    firstPlan = false;
   } catch (e) {
     st.className = "status"; st.textContent = "";
     $("#kpis").innerHTML = `<div class="error" style="grid-column:1/-1">${esc(e.message)}</div>`;
@@ -412,8 +432,21 @@ function renderThumbs() {
   $("#thumbs").innerHTML = photos.map((p, i) => `<figure><img src="${p.url}" data-i="${i}" alt="photo ${i + 1}">
     <button class="x" data-rm="${i}" title="Remove">×</button><figcaption>Photo ${i + 1} · ${esc(p.name)}</figcaption></figure>`).join("");
   $("#read").disabled = !photos.length;
-  $("#thumbs").querySelectorAll("img").forEach((im) => im.addEventListener("click", () => window.open(photos[im.dataset.i].url)));
+  $("#thumbs").querySelectorAll("img").forEach((im) => im.addEventListener("click", () => showPhoto(+im.dataset.i)));
   $("#thumbs").querySelectorAll("[data-rm]").forEach((b) => b.addEventListener("click", () => { photos.splice(b.dataset.rm, 1); renderThumbs(); }));
+}
+
+function showPhoto(i) {
+  // Big view on top of the page. (Opening a data: URL in a new tab is blocked by Chrome.)
+  let box = $("#lightbox");
+  if (!box) {
+    box = Object.assign(document.createElement("div"), { id: "lightbox" });
+    box.addEventListener("click", () => box.classList.remove("show"));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") box.classList.remove("show"); });
+    document.body.appendChild(box);
+  }
+  box.innerHTML = `<img src="${photos[i].url}" alt="photo ${i + 1}"><div class="cap">Photo ${i + 1} · ${esc(photos[i].name)} · click or Esc to close</div>`;
+  box.classList.add("show");
 }
 
 function wireCounts() {
@@ -496,7 +529,12 @@ function renderReading() {
   $("#use-counts")?.addEventListener("click", () => {
     S.pallet_counts = {};
     for (const row of reading.rows) if (ordered[row.partner_id]) S.pallet_counts[row.partner_id] = [row.dry, row.cooler, row.freezer];
-    renderCountsChip(); plan();
+    const n = Object.keys(S.pallet_counts).length;
+    const differs = reading.rows.filter((r) => { const o = ordered[r.partner_id];
+      return o && (o.dry !== r.dry || o.cooler !== r.cooler || o.freezer !== r.freezer); }).length;
+    renderCountsChip();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    plan(`using afternoon pallet counts for ${n} stops; ${differs} differ from the orders`);
   });
   $("#clear-counts")?.addEventListener("click", () => { S.pallet_counts = {}; renderCountsChip(); renderReading(); plan(); });
 }

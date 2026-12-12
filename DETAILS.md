@@ -81,7 +81,7 @@ The solver runs for a fixed time, so two runs can differ slightly.
 
 ## Speed
 
-A re-plan takes about the "Solver time" setting plus a second: about 4 s at the default of 3 s, or about 2 s at 1 s. The route search runs for that fixed time and keeps improving until it runs out, so a faster computer finds slightly better plans in the same time rather than finishing sooner.
+A re-plan takes about the "Solver time" setting plus a second: about 2 s at the default of 1 s, or about 4 s at 3 s. The route search runs for that fixed time and keeps improving until it runs out, so a faster computer finds slightly better plans in the same time rather than finishing sooner.
 
 Two things don't re-run on every change:
 - The export files are read again only when one changes.

@@ -118,7 +118,7 @@ DEFAULT_SETTINGS = {
     "include_unknown_partners": False,   # offer to partners whose same-day answer is blank
     "lbs_per_household": 30,
     "include_mobile_market": True,
-    "time_limit_s": 3,
+    "time_limit_s": 1,             # 1 s keeps the demo snappy; raise for slightly better routes
     "rejected_offers": [],        # "PALLET|PARTNER" pairs staff turned down
     "window_overrides": {},       # stop id -> ["HH:MM","HH:MM"]
     "extra_lbs": {},              # store id -> extra lb of bakery today

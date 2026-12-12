@@ -6,7 +6,7 @@ For the Impact Lab submission video. **Bold lines** are what you say; *italics* 
 
 - Start the planner fresh (`uv run --managed-python app.py`) and open the **Pallet counts** tab.
 - Click **"use the two sample photos"** so both thumbnails are showing.
-- Set **Solver time** to 1 s so re-plans are quick on camera.
+- Solver time is already 1 s by default, so re-plans are quick on camera. "Reset to this morning" keeps it at 1 s.
 
 ## [0:00–0:10] Who you are
 
@@ -30,11 +30,11 @@ For the Impact Lab submission video. **Bold lines** are what you say; *italics* 
 
 **"Here: this 3 could be an 8. A person has to check every flagged row before the counts are used."**
 
-*Tick P-038 and P-088, then click **"Use these counts and re-plan"**.*
+*Tick every unticked (yellow) row. Usually P-038 and P-088, and often P-015, whose note might mean an extra pallet; Claude's flags can vary a little. Then click **"Use these counts and re-plan"**. The page scrolls up to the plan, the comparison table glows, and a banner says "Re-planned … using afternoon pallet counts for 11 stops".*
 
 **"Now OR-Tools plans the whole fleet at once: deliveries, store pickups, and near-date food matched to partners who can hand it out in time. All eighteen stores, and about thirteen thousand pounds of near-date food placed."**
 
-*Click **"T3 breaks down"**.*
+*Click **"T3 breaks down"** (left panel). Wait for the banner: "Re-planned · T3 broke down", with "Not on any truck: P-050" in red.*
 
 **"A truck breaks down? It re-plans in seconds and says what no longer fits."**
 
@@ -50,6 +50,7 @@ For the Impact Lab submission video. **Bold lines** are what you say; *italics* 
 
 ## Tips
 
+- **Watch for the banner.** Every re-plan shows a banner at the top for about 6 seconds and briefly highlights the comparison table, so viewers see that something changed. The top bar also shows "Optimizing…", then "Planned in … s".
 - If the live reading is slow or the Wi-Fi drops, click **"Use the saved example reading"** and carry on. The rest of the script is the same.
 - The print dialog will open over the app. Let it show for a second, then press Escape.
 - Do one dry run without recording to check the timing. If you're over 90 seconds, cut the "this 3 could be an 8" line first. The limit is 2 minutes.

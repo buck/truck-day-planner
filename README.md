@@ -40,7 +40,7 @@ The dispatcher sees:
 2. Clone this repo and the Impact Lab repo side by side, so the sample data is found:
    ```
    git clone https://github.com/Houston-Claude-Community/impact-labs-december-2026
-   git clone [this repo's URL]
+   git clone https://github.com/buck/truck-day-planner
    ```
    If the data is somewhere else, set `MCFB_DATA` to its `data/` folder.
 3. In this repo's folder, run:

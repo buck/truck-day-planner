@@ -2,3 +2,5 @@ __pycache__/
 *.pyc
 .env
 .env.*
+# OSMnx download cache from tools/build_roads.py
+cache/

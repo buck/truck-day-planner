@@ -175,7 +175,7 @@ function renderMap() {
   const wh = R.warehouse, all = [[wh.lat, wh.lon]];
   for (const r of R.routes) {
     const c = COLORS[r.id], dim = focus && focus !== r.id;
-    const pts = [[wh.lat, wh.lon], ...r.stops.map((s) => [s.lat, s.lon]), [wh.lat, wh.lon]];
+    const pts = r.path && r.path.length ? r.path : [[wh.lat, wh.lon], ...r.stops.map((s) => [s.lat, s.lon]), [wh.lat, wh.lon]];
     layers.push(L.polyline(pts, { color: c, weight: dim ? 2 : 4, opacity: dim ? 0.15 : 0.85 }).addTo(map));
     r.stops.forEach((s, i) => {
       const m = L.marker([s.lat, s.lon], { icon: pinIcon(s.kind, i + 1, c), opacity: dim ? 0.25 : 1, zIndexOffset: dim ? 0 : 500 })

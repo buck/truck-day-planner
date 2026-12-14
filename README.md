@@ -5,6 +5,10 @@
 **Built at:** Houston Claude Code Impact Lab, December 12, 2026
 **Demo video:** [Watch the 2-minute demo on Google Drive](https://drive.google.com/file/d/172CuRaZORR2QSXc2NOb1B8N_h9lZJZIy/view?usp=drivesdk)
 
+**Versions:** this is the current version, which plans on real roads from OpenStreetMap. The version
+submitted on December 12, with straight-line drive times, is the
+[Impact Lab submission release](https://github.com/buck/truck-day-planner/releases/tag/impact-lab-2026-12-12).
+
 ## In one line
 
 The dispatcher photographs the afternoon's handwritten pallet count, Claude reads it, and the tool plans the whole next day's trucks at once: deliveries, grocery store pickups and near-date food from the warehouse. The result is printed driver sheets, a warehouse pull list, and offers for staff to approve.
@@ -81,7 +85,7 @@ A 3-minute live demo script is in [DETAILS.md](DETAILS.md), and the 90-second vi
 **Faked or stubbed for the demo:**
 
 - **Locations.** Partners and stores sit near the centre of their ZIP code, and the warehouse location is approximate.
-- **Drive times.** Straight-line distance, scaled up for roads; no traffic.
+- **Drive times.** Since the submission, these follow real roads from OpenStreetMap (see [Road data](#road-data)), but between the invented locations above, at free-flow speeds scaled for a box truck, with no live traffic.
 - **Fleet and hours.** Truck sizes, driver shifts and the spare truck are invented, as are store pickup windows and partner receiving hours.
 - **Pounds.** Pounds per pallet and expected pounds per store (from last week) are estimates.
 - **"Days left"** comes from the sample file's estimate, not an MCFB rule.
@@ -119,10 +123,30 @@ A small Python web server (`app.py`) runs on the dispatcher's own computer and s
 
 **Claude Code built it** during the day, working with us. It read the problem brief, the sample data and a transcript of the food bank's feedback; designed the model; wrote the planner, the reader and the page; made the simulated photos; and checked the result with screenshots from a headless browser.
 
+## Road data
+
+Drive times and miles come from a table of every stop-to-stop trip along OpenStreetMap roads, in
+`roads/`. It's built once by `tools/build_roads.py`, which downloads the road network around all the
+stops, finds the fastest path between every pair, and saves the times, miles and road shapes. The
+planner only reads the table, so it stays fast and works offline; the map draws each truck's route
+along the roads.
+
+- **Truck times:** OpenStreetMap gives free-flow car speeds, so the planner multiplies them by 1.3 for a
+  box truck (lights, turns, slower trucks) and adds 4 minutes to park. Both are constants at the top of
+  `planner.py` (`TRUCK_SLOWDOWN`, `PARK_MIN`).
+- **Rebuild when stops change:** `uv run --managed-python --script tools/build_roads.py` (about 10
+  minutes, mostly the download). Any stop missing from the table falls back to the old straight-line
+  estimate, and the Checks tab says which method is in use.
+- **Check:** on the sample stops, real road miles came out at a median of 1.00 times the old estimate
+  (straight line x 1.35), but individual trips range widely: warehouse to a Porter partner is 21 road
+  miles against the old 14.
+- Road data &copy; [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available
+  under the Open Database License.
+
 ## What the food bank would need to use this
 
 - **Each morning's exports, as files:** the delivery sheet, the Primarius pallet list (with a best-by or estimated date), the partner list and the Airtable distribution calendar. That's the same data staff pull today. Nothing writes back into Primarius, Airtable or any other system.
-- **Real addresses, and road drive times.** Use OSRM, which is free and runs in-house, or a maps API, which would send business addresses to that company.
+- **Real addresses.** Road drive times are already built in from OpenStreetMap and run in-house; with real partner and store addresses, rebuild the road table (`tools/build_roads.py`) and the times become real. No maps company sees any address.
 - **Real truck sizes and refrigeration, driver shifts and store pickup windows.** Entered once.
 - **Partner cold storage.** A two-question form: "How many pallets of cooler and freezer space do you have?" and "Can you take a same-day offer?" Until then, the tool treats today's data as a guess and flags every cold offer for a phone check.
 - **The afternoon pallet count on the printed form**, photographed with a phone, plus a Claude account for the office (most office staff have Claude already; this needs API access, which is separate from a claude.ai subscription). The plain-paper version works too, but the form reads more reliably.
@@ -135,7 +159,7 @@ Details on running it at the food bank are in [DETAILS.md](DETAILS.md#running-it
 
 ## What we'd build next
 
-1. Real road distances, and multiple trips per truck (a midday reload at the warehouse).
+1. Multiple trips per truck (a midday reload at the warehouse). Real road distances are done; real addresses would make them exact.
 2. Test the reading on real count sheets, on the food bank's own computers, and adjust the printed form to whatever trips it up.
 3. A same-day yes/no by text for partners. Staff still approve before anything is offered, and the plan updates as answers come in.
 

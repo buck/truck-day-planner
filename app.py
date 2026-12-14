@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11,<3.14"
-# dependencies = ["ortools>=9.10,<10", "anthropic"]
+# dependencies = ["ortools>=9.10,<10", "anthropic", "numpy", "scipy"]
 # ///
 """Truck Day Planner: a local web app for the dispatcher.
 

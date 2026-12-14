@@ -30,6 +30,8 @@ from pathlib import Path
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 from ortools.sat.python import cp_model
 
+import roads
+
 HERE = Path(__file__).resolve().parent
 def _find_data() -> Path:
     """MCFB_DATA if set, else the Impact Lab repo cloned beside this folder or beside its parent."""
@@ -61,8 +63,10 @@ ZIP_LATLON = {
 }
 WAREHOUSE = {"id": "WH", "name": "MCFB warehouse (approx.)", "lat": 30.170, "lon": -95.445}
 
-ROAD_FACTOR = 1.35      # road miles per straight-line mile
-SPEED_MPH = 32          # average including lights and town driving
+ROAD_FACTOR = 1.35      # fallback: road miles per straight-line mile
+SPEED_MPH = 32          # fallback: average including lights and town driving
+TRUCK_SLOWDOWN = 1.3    # box truck time / OpenStreetMap free-flow car time (lights, turns, traffic)
+PARK_MIN = 4            # parking and backing in at each stop
 
 
 def jitter(key: str, lat: float, lon: float, km: float = 2.5) -> tuple[float, float]:
@@ -72,16 +76,30 @@ def jitter(key: str, lat: float, lon: float, km: float = 2.5) -> tuple[float, fl
     return lat + r * math.cos(a) / 111.0, lon + r * math.sin(a) / (111.0 * math.cos(math.radians(lat)))
 
 
-def road_miles(a, b) -> float:
+def straight_miles(a, b) -> float:
     lat1, lon1, lat2, lon2 = map(math.radians, (a["lat"], a["lon"], b["lat"], b["lon"]))
     h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
     return 3958.8 * 2 * math.asin(math.sqrt(h)) * ROAD_FACTOR
 
 
+def road_miles(a, b) -> float:
+    """Road miles from the OpenStreetMap table when both stops are in it, else the straight-line estimate."""
+    r = roads.lookup(a, b)
+    return r[1] if r else straight_miles(a, b)
+
+
 def drive_min(a, b) -> int:
     if a is b or (a["lat"] == b["lat"] and a["lon"] == b["lon"]):
         return 0
-    return round(road_miles(a, b) / SPEED_MPH * 60) + 4   # +4: parking, backing in
+    r = roads.lookup(a, b)
+    if r:
+        return round(r[0] * TRUCK_SLOWDOWN) + PARK_MIN
+    return round(straight_miles(a, b) / SPEED_MPH * 60) + PARK_MIN
+
+
+def leg_path(a, b) -> list:
+    """The leg's shape for the map: along roads when available, else a straight line."""
+    return roads.path(a, b) or [[a["lat"], a["lon"]], [b["lat"], b["lon"]]]
 
 
 def hm(t: int) -> str:
@@ -127,8 +145,12 @@ DEFAULT_SETTINGS = {
 }
 
 ASSUMPTIONS = [
-    "Locations are invented: each partner and store sits near the centre of its ZIP code. A real build would use addresses and a road-distance service.",
-    f"Drive time = straight-line distance x {ROAD_FACTOR} at {SPEED_MPH} mph, plus 4 minutes to park. No traffic.",
+    "Locations are invented: each partner and store sits near the centre of its ZIP code. A real build would use addresses.",
+    (f"Drive time and miles follow OpenStreetMap roads (fastest path at free-flow car speeds, times x {TRUCK_SLOWDOWN} for a box truck), "
+     f"plus {PARK_MIN} minutes to park. No live traffic. Road table built {roads.info()['built']}; rebuild it with tools/build_roads.py when stops change."
+     if roads.available() else
+     f"Drive time = straight-line distance x {ROAD_FACTOR} at {SPEED_MPH} mph, plus {PARK_MIN} minutes to park. No traffic. "
+     "(Run tools/build_roads.py for road-based times.)"),
     "The warehouse location is approximate.",
     "Truck sizes, driver shifts and the spare truck are invented. Every truck is a reefer that can carry dry and cold food; switch the fleet editor's capacity to model smaller trucks.",
     f"Store pallets: {LBS_PER_PALLET_COLD} lb per cold pallet, {LBS_PER_PALLET_DRY} lb per dry pallet.",
@@ -582,7 +604,7 @@ def solve(settings=None):
     routes, visited = [], set()
     for v, t in enumerate(fleet):
         i = model.Start(v)
-        stops, miles, drive = [], 0.0, 0
+        stops, miles, drive, shape = [], 0.0, 0, []
         prev = 0
         start_load = sol.Value(ld_t.CumulVar(i)) / P
         start_cold = sol.Value(ld_c.CumulVar(i)) / P
@@ -592,6 +614,7 @@ def solve(settings=None):
             k = mgr.IndexToNode(j)
             miles += road_miles(nodes[prev], nodes[k])
             drive += T[prev][k]
+            shape.extend(leg_path(nodes[prev], nodes[k]))
             if model.IsEnd(j):
                 back = sol.Value(time.CumulVar(j))
                 break
@@ -605,7 +628,7 @@ def solve(settings=None):
             prev, i = k, j
         if not stops:
             continue
-        routes.append({**t, "stops": stops, "miles": round(miles, 1), "drive_min": drive,
+        routes.append({**t, "stops": stops, "miles": round(miles, 1), "drive_min": drive, "path": shape,
                        "leave": hm(depart), "back": hm(back), "hours": round((back - depart) / 60, 1),
                        "start_load": start_load, "start_cold": start_cold,
                        "pickup_lbs": sum(s.get("lbs", 0) for s in stops if s["kind"] == "store"),

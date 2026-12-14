@@ -69,7 +69,7 @@ All from exports that exist today (the Impact Lab sample files). Nothing is writ
 
 These are listed in the app's "Checks" tab:
 - partner and store locations (near the centre of each ZIP code)
-- drive times (straight-line distance, scaled)
+- drive times: straight-line distance, scaled, in the submitted version; now real OpenStreetMap roads between the invented locations
 - the warehouse location
 - truck sizes and driver shifts
 - store pickup windows
@@ -118,7 +118,7 @@ Options as needs grow:
 - **Several people using it** (Programs approving offers, the warehouse lead checking the pull list): run it on one office machine on the local network and add a login.
 - **No Python on the dispatcher's PC:** package it as a single Windows .exe, for example with PyInstaller.
 - **Netlify or Cloudflare don't fit on their own.** They can serve the page, but their serverless functions can't run OR-Tools, so the solver would still need a Python host such as Cloud Run, Fly.io or Render. Only worth it if people need it from outside the building.
-- **Real road distances:** a distance API from Google or Mapbox would send partner and store addresses (business addresses, not neighbors') to that company. OSRM with Texas road data runs on the same machine for free.
+- **Real road distances:** now built in, from OpenStreetMap, computed on the same machine (`tools/build_roads.py`), so no address goes to a maps company. A distance API from Google or Mapbox would add live traffic but would send partner and store addresses to that company.
 
 Questions for the food bank's tech lead:
 - Is the dispatcher's PC Windows, and can staff install software on it?
@@ -127,7 +127,7 @@ Questions for the food bank's tech lead:
 
 ## Next steps with real data
 
-- Real addresses and a road-distance matrix. OSRM is free and can run in-house.
+- Real addresses, then rebuild the OpenStreetMap road table (`tools/build_roads.py`).
 - Real truck sizes, multi-temperature compartments, and store pickup agreements.
 - A two-question partner form: pallets of cooler and freezer space, and whether they can take a same-day offer.
 - Multiple trips per truck, for example a midday reload at the warehouse.

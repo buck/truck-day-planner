@@ -57,7 +57,7 @@ class Handler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def log_message(self, fmt, *args):
-        if "/api/" in (args[0] if args else ""):
+        if "/api/" in (str(args[0]) if args else ""):   # args[0] is an HTTPStatus for server errors
             sys.stderr.write("%s\n" % (fmt % args))
 
     def _json(self, obj, code=200):

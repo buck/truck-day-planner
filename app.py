@@ -121,6 +121,15 @@ if __name__ == "__main__":
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     url = f"http://localhost:{PORT}"
     print(f"Truck Day Planner running at {url}  (Ctrl+C to stop)")
+
+    def warm_up():
+        """Plan once in the background, so the first page load finds the comparison and road shapes ready."""
+        try:
+            with LOCK:   # a page load during warm-up waits for it, then finds everything cached
+                planner.solve()
+        except Exception as e:  # the page's own request will report any real problem
+            sys.stderr.write(f"warm-up plan failed: {e}\n")
+    threading.Thread(target=warm_up, daemon=True).start()
     if not os.environ.get("NO_BROWSER"):
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:

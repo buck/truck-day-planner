@@ -745,6 +745,9 @@ def baseline(deliveries, store_stops):
 
 
 _BASELINE_CACHE: dict = {}
+# Each driver has only 6-9 stops, so the best order turns up in milliseconds; guided local search
+# never stops early, so this limit is the time it spends per driver.
+BASELINE_SEARCH_MS = 100
 
 
 def _cached_baseline(deliveries, store_stops, st):
@@ -793,7 +796,7 @@ def baseline_best_order(deliveries, store_stops, st):
         prm = pywrapcp.DefaultRoutingSearchParameters()
         prm.first_solution_strategy = routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC
         prm.local_search_metaheuristic = routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
-        prm.time_limit.FromMilliseconds(700)
+        prm.time_limit.FromMilliseconds(BASELINE_SEARCH_MS)
         sol = m.SolveWithParameters(prm)
         i, prev, seen = m.Start(0), 0, set()
         start = sol.Value(tm.CumulVar(i))

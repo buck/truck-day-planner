@@ -66,7 +66,7 @@ const WHATIF_LABEL = {
 async function whatIf(w) {
   if (w === "reset") {
     // Fetch fresh: the server's defaults may have changed since this page loaded.
-    try { defaults = await (await fetch("/api/defaults")).json(); } catch { /* keep the copy we have */ }
+    try { defaults = await (await fetch("api/defaults")).json(); } catch { /* keep the copy we have */ }
     S = clone(defaults); whatifs.clear(); approved.clear(); renderSettings(); renderCountsChip(); return plan("reset to this morning");
   }
   whatifs.add(w);
@@ -94,7 +94,7 @@ async function plan(why) {
   btn.disabled = true; st.className = "status busy"; st.textContent = "Optimizing…";
   const t0 = performance.now();
   try {
-    const res = await fetch("/api/solve", { method: "POST", body: JSON.stringify(S) });
+    const res = await fetch("api/solve", { method: "POST", body: JSON.stringify(S) });
     R = await res.json();
     if (R.error) throw new Error(R.error);
     for (const k of [...approved]) if (!R.offers.some((o) => o.key === k)) approved.delete(k);
@@ -463,7 +463,7 @@ function wireCounts() {
   });
   $("#read").addEventListener("click", readWithClaude);
   $("#saved").addEventListener("click", async () => {
-    showReading(await (await fetch("/api/sample-reading")).json());
+    showReading(await (await fetch("api/sample-reading")).json());
     if (!photos.length) $("#use-samples").click();
   });
 }
@@ -474,7 +474,7 @@ async function readWithClaude() {
   const t0 = Date.now();
   const tick = setInterval(() => { st.textContent = `Claude is reading ${photos.length} photo${photos.length > 1 ? "s" : ""}… ${Math.round((Date.now() - t0) / 1000)} s`; }, 500);
   try {
-    const res = await fetch("/api/read-sheets", { method: "POST",
+    const res = await fetch("api/read-sheets", { method: "POST",
       body: JSON.stringify({ images: photos.map(({ media_type, data }) => ({ media_type, data })) }) });
     const r = await res.json();
     if (r.error) throw Object.assign(new Error(r.error), { needAuth: r.need_auth });
@@ -548,10 +548,10 @@ function renderCountsChip() {
 
 // ---------- start ----------
 (async () => {
-  defaults = await (await fetch("/api/defaults")).json();
+  defaults = await (await fetch("api/defaults")).json();
   S = clone(defaults);
   renderSettings(); wireSettings(); wireCounts();
-  ordered = await (await fetch("/api/ordered")).json();
+  ordered = await (await fetch("api/ordered")).json();
   const m = location.hash.match(/tab=(\w+)/); if (m) showTab(m[1]);
   if (location.hash.includes("saved")) $("#saved").click();   // e.g. #tab=counts&saved, for a quick demo
   plan();
